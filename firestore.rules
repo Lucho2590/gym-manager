@@ -1,0 +1,94 @@
+rules_version = '2';
+
+// Solo los usuarios con un documento en admins/{uid} pueden usar el sistema.
+// Los admins se crean a mano desde la consola de Firebase (ver README).
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() {
+      return request.auth != null;
+    }
+    function isAdmin() {
+      return signedIn() && exists(/databases/$(database)/documents/admins/$(request.auth.uid));
+    }
+    function data() {
+      return request.resource.data;
+    }
+    function isDni(v) {
+      return v is string && v.matches('^[0-9]{6,9}$');
+    }
+
+    match /admins/{uid} {
+      // Cada usuario puede ver si él mismo es admin (lo usa la app al iniciar sesión).
+      allow get: if signedIn() && request.auth.uid == uid;
+      allow list, write: if false;
+    }
+
+    match /config/{id} {
+      allow read: if isAdmin();
+      allow write: if isAdmin()
+        && data().nombreGimnasio is string
+        && data().avisoDiasAntes is int && data().avisoDiasAntes >= 0
+        && data().diasGracia is int && data().diasGracia >= 0
+        && data().mediosPago is list && data().mediosPago.size() > 0;
+    }
+
+    match /planes/{id} {
+      allow read: if isAdmin();
+      allow create, update: if isAdmin()
+        && data().nombre is string && data().nombre.size() > 0
+        && data().precio is number && data().precio >= 0
+        && data().tipo in ['libre', 'semanal', 'familiar', 'convenio']
+        && data().reglaVencimiento in ['aniversario', 'mes_calendario']
+        && data().prorrateo in ['ninguno', 'mitad', 'dias']
+        && data().diaLimitePago is int && data().diaLimitePago >= 1 && data().diaLimitePago <= 28
+        && data().activo is bool;
+      allow delete: if false; // baja lógica con `activo`
+    }
+
+    match /clientes/{id} {
+      allow read: if isAdmin();
+      allow create, update: if isAdmin()
+        && data().nombre is string && data().nombre.size() > 0
+        && data().apellido is string && data().apellido.size() > 0
+        && isDni(data().dni)
+        && data().telefono is string
+        && data().email is string
+        && data().planId is string
+        && data().activo is bool
+        && (data().fechaVencimiento == null || data().fechaVencimiento is timestamp);
+      allow delete: if false; // baja lógica con `activo`, para no perder el historial
+    }
+
+    // Índice DNI → cliente. Garantiza DNI único y le permite al molino buscar con una sola lectura.
+    match /dnis/{dni} {
+      allow read: if isAdmin();
+      allow create: if isAdmin() && isDni(dni)
+        && data().keys().hasOnly(['clienteId']) && data().clienteId is string;
+      allow delete: if isAdmin();
+      allow update: if false;
+    }
+
+    // Pagos y accesos son registro de auditoría: no se editan ni se borran.
+    match /pagos/{id} {
+      allow read: if isAdmin();
+      allow create: if isAdmin()
+        && data().clienteId is string
+        && data().monto is number && data().monto >= 0
+        && data().medioPago is string && data().medioPago.size() > 0
+        && data().fecha is timestamp
+        && data().periodoHasta is timestamp
+        && data().registradoPor == request.auth.uid;
+      allow update, delete: if false;
+    }
+
+    match /accesos/{id} {
+      allow read: if isAdmin();
+      allow create: if isAdmin()
+        && data().dni is string
+        && data().fecha is timestamp
+        && data().resultado in ['permitido', 'denegado']
+        && data().motivo in ['ok', 'vencida', 'sin_pago', 'no_existe', 'inactivo', 'limite_semanal'];
+      allow update, delete: if false;
+    }
+  }
+}

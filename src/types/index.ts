@@ -1,0 +1,87 @@
+export type TipoPlan = 'libre' | 'semanal' | 'familiar' | 'convenio'
+export type ReglaVencimiento = 'aniversario' | 'mes_calendario'
+export type Prorrateo = 'ninguno' | 'mitad' | 'dias'
+
+export interface Plan {
+  id: string
+  nombre: string
+  descripcion: string
+  precio: number
+  tipo: TipoPlan
+  /** Solo para tipo "semanal": cuántos días distintos por semana puede entrar. */
+  diasPorSemana?: number
+  /** Solo para tipo "familiar": máximo de personas en el grupo (titular incluido). */
+  maxIntegrantes?: number
+  /** Solo para tipo "convenio". */
+  empresa?: string
+  reglaVencimiento: ReglaVencimiento
+  /** Para "mes_calendario": día del mes siguiente en que vence la cuota (por defecto 10). */
+  diaLimitePago: number
+  prorrateo: Prorrateo
+  activo: boolean
+}
+
+export interface Cliente {
+  id: string
+  nombre: string
+  apellido: string
+  dni: string
+  telefono: string
+  email: string
+  planId: string
+  planNombre: string
+  /** Si es integrante de un plan familiar, el id del titular. */
+  titularId?: string | null
+  fechaAlta: Date
+  /** Hasta cuándo puede entrar (inclusive). null = nunca pagó. */
+  fechaVencimiento: Date | null
+  activo: boolean
+  notas: string
+}
+
+export type MedioPago = string
+
+export interface Pago {
+  id: string
+  clienteId: string
+  clienteNombre: string
+  planId: string
+  planNombre: string
+  monto: number
+  medioPago: MedioPago
+  fecha: Date
+  periodoDesde: Date
+  periodoHasta: Date
+  proporcional: boolean
+  nota: string
+  registradoPor: string
+}
+
+export type ResultadoAcceso = 'permitido' | 'denegado'
+export type MotivoAcceso = 'ok' | 'vencida' | 'sin_pago' | 'no_existe' | 'inactivo' | 'limite_semanal'
+
+export interface Acceso {
+  id: string
+  dni: string
+  clienteId: string | null
+  clienteNombre: string | null
+  fecha: Date
+  resultado: ResultadoAcceso
+  motivo: MotivoAcceso
+}
+
+export interface ConfigGeneral {
+  nombreGimnasio: string
+  avisoDiasAntes: number
+  diasGracia: number
+  mediosPago: string[]
+}
+
+export const CONFIG_DEFAULT: ConfigGeneral = {
+  nombreGimnasio: 'Mi Gimnasio',
+  avisoDiasAntes: 5,
+  diasGracia: 0,
+  mediosPago: ['Efectivo', 'Transferencia', 'Débito', 'Crédito', 'Mercado Pago'],
+}
+
+export type EstadoCuota = 'al_dia' | 'por_vencer' | 'vencida' | 'sin_pago'
