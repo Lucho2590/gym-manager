@@ -20,21 +20,30 @@ export const inicioSemana = (hoy: Date) => startOfWeek(hoy, { weekStartsOn: 1 })
 /**
  * Decide si un cliente puede pasar por el molino.
  *
- * @param ingresosSemana fechas de los ingresos *permitidos* del cliente desde el lunes.
+ * @param ingresosSemana fechas de los ingresos *permitidos* del cliente desde el lunes, en cualquier sucursal.
  *   Para planes semanales se cuentan días distintos: volver a entrar el mismo día no suma.
  */
 export function evaluarAcceso(
-  cliente: Pick<Cliente, 'nombre' | 'activo' | 'fechaVencimiento'> | null,
+  cliente: Pick<Cliente, 'nombre' | 'activo' | 'fechaVencimiento' | 'sucursalIds'> | null,
   plan: Pick<Plan, 'tipo' | 'diasPorSemana'> | null,
   ingresosSemana: Date[],
   hoy: Date,
   config: Pick<ConfigGeneral, 'avisoDiasAntes' | 'diasGracia'>,
+  /** Sucursal del molino donde se tipeó el DNI. */
+  sucursal: { id: string; nombre: string },
 ): EvaluacionAcceso {
   if (!cliente) {
-    return { permitido: false, motivo: 'no_existe', mensaje: 'DNI no registrado. Consultá en recepción.' }
+    return { permitido: false, motivo: 'no_existe', mensaje: 'Ese DNI no está registrado en este gimnasio. Consultá en recepción.' }
   }
   if (!cliente.activo) {
     return { permitido: false, motivo: 'inactivo', mensaje: `${cliente.nombre}, tu cuenta está inactiva. Pasá por recepción.` }
+  }
+  if (!cliente.sucursalIds.includes(sucursal.id)) {
+    return {
+      permitido: false,
+      motivo: 'otra_sucursal',
+      mensaje: `${cliente.nombre}, tu plan no incluye la sucursal ${sucursal.nombre}. Consultá en recepción.`,
+    }
   }
   const venc = cliente.fechaVencimiento
   if (!venc) {

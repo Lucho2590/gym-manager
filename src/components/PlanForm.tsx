@@ -1,8 +1,9 @@
 import { zodResolver } from '@hookform/resolvers/zod'
-import { useForm } from 'react-hook-form'
+import { Controller, useForm } from 'react-hook-form'
 import { z } from 'zod'
 import { Button } from '@/components/ui/button'
-import { Field, Input, Select, Textarea } from '@/components/ui/input'
+import { Field, Input, Textarea } from '@/components/ui/input'
+import { Select } from '@/components/ui/select'
 import type { PlanInput } from '@/data/planes'
 import { etiquetaProrrateo, etiquetaRegla, etiquetaTipo } from '@/lib/etiquetas'
 import type { Plan, Prorrateo, ReglaVencimiento, TipoPlan } from '@/types'
@@ -29,6 +30,18 @@ const schema = z
       ctx.addIssue({ code: 'custom', path: ['empresa'], message: 'Ingresá la empresa' })
   })
 
+const ayudaTipo: Record<TipoPlan, string> = {
+  libre: 'Entra todos los días',
+  semanal: 'Cantidad de días distintos por semana',
+  familiar: 'Paga el titular, vence todo el grupo junto',
+  convenio: 'Precio especial con una empresa',
+}
+
+const ayudaRegla: Record<ReglaVencimiento, string> = {
+  aniversario: 'Pagó el 5 → vence el 5 del mes que viene',
+  mes_calendario: 'Todos pagan del 1 al día límite',
+}
+
 type FormIn = z.input<typeof schema>
 type FormOut = z.output<typeof schema>
 
@@ -43,6 +56,7 @@ export function PlanForm({
 }) {
   const {
     register,
+    control,
     handleSubmit,
     watch,
     formState: { errors, isSubmitting },
@@ -91,13 +105,18 @@ export function PlanForm({
         <Input {...register('precio')} type="number" inputMode="numeric" min={0} />
       </Field>
       <Field label="Tipo de plan" className="sm:col-span-2">
-        <Select {...register('tipo')}>
-          {(Object.keys(etiquetaTipo) as TipoPlan[]).map((t) => (
-            <option key={t} value={t}>
-              {etiquetaTipo[t]}
-            </option>
-          ))}
-        </Select>
+        <Controller
+          control={control}
+          name="tipo"
+          render={({ field }) => (
+            <Select
+              name={field.name}
+              value={field.value}
+              onValueChange={(v) => field.onChange(v as TipoPlan)}
+              options={(Object.keys(etiquetaTipo) as TipoPlan[]).map((t) => ({ value: t, label: etiquetaTipo[t], hint: ayudaTipo[t] }))}
+            />
+          )}
+        />
       </Field>
       {tipo === 'semanal' && (
         <Field label="Días por semana" error={errors.diasPorSemana?.message} hint="Días distintos de lunes a domingo." className="sm:col-span-2">
@@ -120,13 +139,22 @@ export function PlanForm({
         </Field>
       )}
       <Field label="Vencimiento de la cuota" className={regla === 'mes_calendario' ? '' : 'sm:col-span-2'}>
-        <Select {...register('reglaVencimiento')}>
-          {(Object.keys(etiquetaRegla) as ReglaVencimiento[]).map((r) => (
-            <option key={r} value={r}>
-              {etiquetaRegla[r]}
-            </option>
-          ))}
-        </Select>
+        <Controller
+          control={control}
+          name="reglaVencimiento"
+          render={({ field }) => (
+            <Select
+              name={field.name}
+              value={field.value}
+              onValueChange={(v) => field.onChange(v as ReglaVencimiento)}
+              options={(Object.keys(etiquetaRegla) as ReglaVencimiento[]).map((r) => ({
+                value: r,
+                label: etiquetaRegla[r],
+                hint: ayudaRegla[r],
+              }))}
+            />
+          )}
+        />
       </Field>
       {regla === 'mes_calendario' && (
         <>
@@ -134,13 +162,18 @@ export function PlanForm({
             <Input {...register('diaLimitePago')} type="number" min={1} max={28} />
           </Field>
           <Field label="Si empieza a mitad de mes" className="sm:col-span-2">
-            <Select {...register('prorrateo')}>
-              {(Object.keys(etiquetaProrrateo) as Prorrateo[]).map((p) => (
-                <option key={p} value={p}>
-                  {etiquetaProrrateo[p]}
-                </option>
-              ))}
-            </Select>
+            <Controller
+              control={control}
+              name="prorrateo"
+              render={({ field }) => (
+                <Select
+                  name={field.name}
+                  value={field.value}
+                  onValueChange={(v) => field.onChange(v as Prorrateo)}
+                  options={(Object.keys(etiquetaProrrateo) as Prorrateo[]).map((p) => ({ value: p, label: etiquetaProrrateo[p] }))}
+                />
+              )}
+            />
           </Field>
         </>
       )}

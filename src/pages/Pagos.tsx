@@ -6,7 +6,7 @@ import { RangoFechas, rangoMes } from '@/components/RangoFechas'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
-import { Select } from '@/components/ui/input'
+import { Select } from '@/components/ui/select'
 import { EmptyRow, Table, Td, Th } from '@/components/ui/table'
 import { usePagos } from '@/data/pagos'
 import { formatFecha, formatFechaHora, formatPesos } from '@/lib/format'
@@ -79,12 +79,13 @@ export function Pagos() {
       </div>
       <Card>
         <div className="flex justify-end border-b border-zinc-100 p-3">
-          <Select className="w-auto" value={medio} onChange={(e) => setMedio(e.target.value)}>
-            <option value="">Todos los medios</option>
-            {porMedio.map(([m]) => (
-              <option key={m}>{m}</option>
-            ))}
-          </Select>
+          <Select
+            className="w-48"
+            aria-label="Medio de pago"
+            value={medio}
+            onValueChange={setMedio}
+            options={[{ value: '', label: 'Todos los medios' }, ...porMedio.map(([m]) => ({ value: m, label: m }))]}
+          />
         </div>
         <Table>
           <thead>

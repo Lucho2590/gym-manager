@@ -1,18 +1,20 @@
 import { format } from 'date-fns'
 import { es } from 'date-fns/locale'
-import { CheckCircle2, Delete, Dumbbell, Maximize, XCircle } from 'lucide-react'
+import { CheckCircle2, Delete, Dumbbell, MapPin, Maximize, XCircle } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { Link } from 'react-router'
+import { Link, useParams } from 'react-router'
 import { ingresosDesde, registrarAcceso } from '@/data/accesos'
 import { buscarPorDni } from '@/data/clientes'
 import { useConfig } from '@/data/config'
 import { usePlanes } from '@/data/planes'
+import { urlKiosco, useSucursal, useSucursales } from '@/data/sucursales'
 import { evaluarAcceso, inicioSemana, type EvaluacionAcceso } from '@/lib/acceso'
+import { DNI_MAX_DIGITOS, formatDni } from '@/lib/documentos'
 import { nombreCompleto } from '@/lib/format'
 import { crearMolino } from '@/lib/molino'
 import { cn } from '@/lib/utils'
 
-const MAX_DIGITOS = 9
+const MAX_DIGITOS = DNI_MAX_DIGITOS
 const MS_PERMITIDO = 3500
 const MS_DENEGADO = 5000
 
@@ -33,6 +35,8 @@ function Reloj() {
 }
 
 export function Kiosco() {
+  const { sucursalId } = useParams()
+  const { data: sucursal, loading: cargandoSucursal } = useSucursal(sucursalId)
   const { data: config, loading: cargandoConfig } = useConfig()
   const { data: planes } = usePlanes()
   const molino = useMemo(crearMolino, [])
@@ -56,14 +60,20 @@ export function Kiosco() {
         const plan = cliente ? (planes.find((p) => p.id === cliente.planId) ?? null) : null
         const ingresos =
           cliente && plan?.tipo === 'semanal' ? await ingresosDesde(cliente.id, inicioSemana(hoy)) : []
-        const r = evaluarAcceso(cliente, plan, ingresos, hoy, config)
-        await registrarAcceso({
-          dni: valor,
-          clienteId: cliente?.id ?? null,
-          clienteNombre: cliente ? nombreCompleto(cliente) : null,
-          permitido: r.permitido,
-          motivo: r.motivo,
-        })
+        if (!sucursal) throw new Error('Kiosco sin sucursal')
+        const r = evaluarAcceso(cliente, plan, ingresos, hoy, config, sucursal)
+        // Los DNI que no son de ningún cliente no se guardan: no aportan nada al historial.
+        if (cliente) {
+          await registrarAcceso({
+            sucursalId: sucursal.id,
+            sucursalNombre: sucursal.nombre,
+            dni: valor,
+            clienteId: cliente.id,
+            clienteNombre: nombreCompleto(cliente),
+            permitido: r.permitido,
+            motivo: r.motivo,
+          })
+        }
         if (r.permitido) void molino.abrir()
         else void molino.rechazar?.()
         setFase({ tipo: 'resultado', r })
@@ -75,7 +85,7 @@ export function Kiosco() {
         timer.current = setTimeout(reiniciar, MS_DENEGADO)
       }
     },
-    [planes, config, molino, reiniciar],
+    [planes, config, molino, reiniciar, sucursal],
   )
 
   const tecla = useCallback(
@@ -119,6 +129,19 @@ export function Kiosco() {
 
   const resultado = fase.tipo === 'resultado' ? fase.r : null
 
+  if (cargandoSucursal) return <div className="h-full bg-zinc-950" />
+  if (!sucursal || !sucursal.activo) {
+    return (
+      <div className="flex h-full flex-col items-center justify-center gap-4 bg-zinc-950 p-6 text-center text-white">
+        <XCircle className="size-16 text-red-400" />
+        <p className="text-3xl font-semibold">{sucursal ? 'Esta sucursal está desactivada' : 'Sucursal no encontrada'}</p>
+        <Link to="/acceso" className="text-lg text-zinc-400 underline hover:text-white">
+          Elegir otra sucursal
+        </Link>
+      </div>
+    )
+  }
+
   return (
     <div
       className={cn(
@@ -131,7 +154,12 @@ export function Kiosco() {
           <div className="flex size-11 items-center justify-center rounded-xl bg-white/10">
             <Dumbbell className="size-6" />
           </div>
-          <span className="text-2xl font-semibold">{cargandoConfig ? '' : config.nombreGimnasio}</span>
+          <div>
+            <p className="text-2xl font-semibold leading-tight">{cargandoConfig ? '' : config.nombreGimnasio}</p>
+            <p className="flex items-center gap-1 text-sm text-zinc-400">
+              <MapPin className="size-3.5" /> {sucursal.nombre}
+            </p>
+          </div>
         </div>
         <Reloj />
       </header>
@@ -161,7 +189,7 @@ export function Kiosco() {
                 fase.tipo === 'verificando' ? 'animate-pulse border-white/40' : 'border-white/20',
               )}
             >
-              {dni || <span className="text-white/20">— — —</span>}
+              {formatDni(dni) || <span className="text-white/20">— — —</span>}
             </div>
             <div className="grid grid-cols-3 gap-3">
               {['1', '2', '3', '4', '5', '6', '7', '8', '9'].map((n) => (
@@ -207,5 +235,47 @@ function TeclaKiosco({ className, ...props }: React.ButtonHTMLAttributes<HTMLBut
       )}
       {...props}
     />
+  )
+}
+
+/** /acceso sin sucursal: elegir en qué molino se va a usar esta pantalla. */
+export function KioscoSelector() {
+  const { data: sucursales, loading } = useSucursales()
+  const { data: config } = useConfig()
+  const activas = sucursales.filter((s) => s.activo)
+  return (
+    <div className="flex h-full flex-col items-center justify-center gap-8 bg-zinc-950 p-6 text-white">
+      <div className="text-center">
+        <p className="text-3xl font-semibold">{config.nombreGimnasio}</p>
+        <p className="mt-2 text-lg text-zinc-400">¿De qué sucursal es este molino?</p>
+      </div>
+      {loading ? null : activas.length === 0 ? (
+        <p className="text-zinc-400">
+          No hay sucursales activas.{' '}
+          <Link to="/sucursales" className="underline">
+            Crear una
+          </Link>
+        </p>
+      ) : (
+        <div className="grid w-full max-w-3xl gap-4 sm:grid-cols-2">
+          {activas.map((s) => (
+            <Link
+              key={s.id}
+              to={urlKiosco(s.id)}
+              className="flex items-center gap-4 rounded-2xl bg-white/10 p-6 transition-colors hover:bg-white/20"
+            >
+              <MapPin className="size-8 shrink-0" />
+              <div>
+                <p className="text-2xl font-semibold">{s.nombre}</p>
+                {s.direccion && <p className="text-zinc-400">{s.direccion}</p>}
+              </div>
+            </Link>
+          ))}
+        </div>
+      )}
+      <Link to="/sucursales" className="text-sm text-white/30 hover:text-white/70">
+        Volver al panel
+      </Link>
+    </div>
   )
 }

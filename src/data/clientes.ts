@@ -24,8 +24,10 @@ export const aCliente = (id: string, d: DocumentData): Cliente => ({
   dni: d.dni ?? '',
   telefono: d.telefono ?? '',
   email: d.email ?? '',
+  fechaNacimiento: aDate(d.fechaNacimiento),
   planId: d.planId ?? '',
   planNombre: d.planNombre ?? '',
+  sucursalIds: Array.isArray(d.sucursalIds) ? d.sucursalIds : [],
   titularId: d.titularId ?? null,
   fechaAlta: aDate(d.fechaAlta) ?? new Date(),
   fechaVencimiento: aDate(d.fechaVencimiento),
@@ -52,7 +54,7 @@ export function useIntegrantes(titularId: string | undefined) {
 
 export type ClienteInput = Pick<
   Cliente,
-  'nombre' | 'apellido' | 'dni' | 'telefono' | 'email' | 'planId' | 'planNombre' | 'titularId' | 'notas'
+  'nombre' | 'apellido' | 'dni' | 'telefono' | 'email' | 'fechaNacimiento' | 'planId' | 'planNombre' | 'sucursalIds' | 'titularId' | 'notas'
 >
 
 export class DniDuplicadoError extends Error {

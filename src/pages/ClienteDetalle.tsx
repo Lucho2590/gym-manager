@@ -18,7 +18,9 @@ import { useConfig } from '@/data/config'
 import { conEstado } from '@/data/estado'
 import { usePagosCliente } from '@/data/pagos'
 import { usePlanes } from '@/data/planes'
-import { aInputFecha, deInputFecha, formatFecha, formatFechaHora, formatPesos, nombreCompleto } from '@/lib/format'
+import { useSucursales } from '@/data/sucursales'
+import { formatDni, mostrarTelefono } from '@/lib/documentos'
+import { aInputFecha, deInputFecha, edad, formatFecha, formatFechaHora, formatPesos, nombreCompleto } from '@/lib/format'
 import { etiquetaMotivo } from '@/lib/etiquetas'
 
 function Dato({ label, children }: { label: string; children: React.ReactNode }) {
@@ -40,6 +42,7 @@ export function ClienteDetalle() {
   const accesos = useAccesosCliente(id)
   const { data: config } = useConfig()
   const { data: planes } = usePlanes()
+  const { data: sucursales } = useSucursales()
   const [editando, setEditando] = useState(false)
   const [pagando, setPagando] = useState(false)
   const [ajustando, setAjustando] = useState(false)
@@ -80,7 +83,7 @@ export function ClienteDetalle() {
             {cliente.activo ? <EstadoBadge estado={estado} /> : <Badge>Inactivo</Badge>}
           </div>
           <p className="mt-1 text-sm text-zinc-500">
-            DNI {cliente.dni} · Cliente desde {formatFecha(cliente.fechaAlta)}
+            DNI {formatDni(cliente.dni)} · Cliente desde {formatFecha(cliente.fechaAlta)}
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
@@ -100,11 +103,25 @@ export function ClienteDetalle() {
         <Card className="lg:col-span-1">
           <CardHeader title="Datos" />
           <dl className="grid gap-4 p-5">
-            <Dato label="Teléfono">{cliente.telefono}</Dato>
+            <Dato label="Teléfono">{mostrarTelefono(cliente.telefono)}</Dato>
             <Dato label="Email">{cliente.email}</Dato>
+            <Dato label="Fecha de nacimiento">
+              {cliente.fechaNacimiento && (
+                <>
+                  {formatFecha(cliente.fechaNacimiento)}{' '}
+                  <span className="font-normal text-zinc-500">({edad(cliente.fechaNacimiento)} años)</span>
+                </>
+              )}
+            </Dato>
             <Dato label="Plan">
               {cliente.planNombre}
               {plan && <span className="block text-sm font-normal text-zinc-500">{formatPesos(plan.precio)} por mes</span>}
+            </Dato>
+            <Dato label="Sucursales habilitadas">
+              {sucursales
+                .filter((s) => cliente.sucursalIds.includes(s.id))
+                .map((s) => s.nombre)
+                .join(', ')}
             </Dato>
             {cliente.titularId && (
               <Dato label="Grupo familiar">
@@ -211,14 +228,16 @@ export function ClienteDetalle() {
               <thead>
                 <tr>
                   <Th>Fecha y hora</Th>
+                  <Th>Sucursal</Th>
                   <Th>Resultado</Th>
                 </tr>
               </thead>
               <tbody>
-                {accesos.data.length === 0 && <EmptyRow cols={2}>Todavía no pasó por el molino.</EmptyRow>}
+                {accesos.data.length === 0 && <EmptyRow cols={3}>Todavía no pasó por el molino.</EmptyRow>}
                 {accesos.data.map((a) => (
                   <tr key={a.id}>
                     <Td className="tabular-nums">{formatFechaHora(a.fecha)}</Td>
+                    <Td>{a.sucursalNombre || '—'}</Td>
                     <Td>
                       <Badge variant={a.resultado === 'permitido' ? 'success' : 'danger'}>{etiquetaMotivo(a.motivo)}</Badge>
                     </Td>

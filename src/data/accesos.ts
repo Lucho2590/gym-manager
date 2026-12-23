@@ -8,6 +8,8 @@ const col = () => collection(db, 'accesos')
 
 export const aAcceso = (id: string, d: DocumentData): Acceso => ({
   id,
+  sucursalId: d.sucursalId ?? '',
+  sucursalNombre: d.sucursalNombre ?? '',
   dni: d.dni ?? '',
   clienteId: d.clienteId ?? null,
   clienteNombre: d.clienteNombre ?? null,
@@ -50,13 +52,17 @@ export async function ingresosDesde(clienteId: string, desde: Date): Promise<Dat
 }
 
 export function registrarAcceso(a: {
+  sucursalId: string
+  sucursalNombre: string
   dni: string
-  clienteId: string | null
-  clienteNombre: string | null
+  clienteId: string
+  clienteNombre: string
   permitido: boolean
   motivo: MotivoAcceso
 }) {
   return addDoc(col(), {
+    sucursalId: a.sucursalId,
+    sucursalNombre: a.sucursalNombre,
     dni: a.dni,
     clienteId: a.clienteId,
     clienteNombre: a.clienteNombre,

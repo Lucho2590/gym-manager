@@ -30,3 +30,5 @@ firestore-debug.log
 
 # Credenciales de servicio (nunca commitear)
 *service-account*.json
+*firebase-adminsdk*.json
+secrets/

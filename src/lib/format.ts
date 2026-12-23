@@ -1,4 +1,4 @@
-import { format, formatDistanceToNowStrict } from 'date-fns'
+import { differenceInYears, format, formatDistanceToNowStrict } from 'date-fns'
 import { es } from 'date-fns/locale'
 
 const pesos = new Intl.NumberFormat('es-AR', { style: 'currency', currency: 'ARS', maximumFractionDigits: 0 })
@@ -17,6 +17,9 @@ export const deInputFecha = (s: string) => {
   const [y, m, d] = s.split('-').map(Number)
   return new Date(y, m - 1, d)
 }
+
+/** Edad en años cumplidos a la fecha `hoy`. */
+export const edad = (nacimiento: Date, hoy = new Date()) => differenceInYears(hoy, nacimiento)
 
 export const nombreCompleto = (c: { nombre: string; apellido: string }) => `${c.nombre} ${c.apellido}`.trim()
 

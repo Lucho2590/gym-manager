@@ -1,4 +1,4 @@
-import { CreditCard, DoorOpen, Dumbbell, LayoutDashboard, ListChecks, LogOut, Menu, Settings, Users, X } from 'lucide-react'
+import { CreditCard, Dumbbell, LayoutDashboard, ListChecks, LogOut, MapPin, Menu, Settings, Users, X } from 'lucide-react'
 import { useState } from 'react'
 import { NavLink, Outlet } from 'react-router'
 import { useAuth } from '@/auth/AuthProvider'
@@ -10,6 +10,7 @@ const links = [
   { to: '/clientes', label: 'Clientes', icon: Users },
   { to: '/pagos', label: 'Pagos', icon: CreditCard },
   { to: '/accesos', label: 'Accesos', icon: ListChecks },
+  { to: '/sucursales', label: 'Sucursales y molinos', icon: MapPin },
   { to: '/planes', label: 'Planes', icon: Dumbbell },
   { to: '/configuracion', label: 'Configuración', icon: Settings },
 ]
@@ -44,15 +45,6 @@ export function AppLayout() {
           )}
         </NavLink>
       ))}
-      <a
-        href="/acceso"
-        target="_blank"
-        rel="noreferrer"
-        className="mt-4 flex items-center gap-3 rounded-lg border border-brand-500/40 px-3 py-2 text-sm font-medium text-brand-100 hover:bg-brand-500/10"
-      >
-        <DoorOpen className="size-4" />
-        Abrir molino (kiosco)
-      </a>
     </nav>
   )
 
