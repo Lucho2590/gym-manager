@@ -5,7 +5,8 @@ import { toast } from 'sonner'
 import { useAuth } from '@/auth/AuthProvider'
 import { Button } from '@/components/ui/button'
 import { Dialog } from '@/components/ui/dialog'
-import { Field, Input, Select, Textarea } from '@/components/ui/input'
+import { Field, Input, Textarea } from '@/components/ui/input'
+import { Select } from '@/components/ui/select'
 import { useCliente } from '@/data/clientes'
 import { useConfig } from '@/data/config'
 import { registrarPago } from '@/data/pagos'
@@ -129,11 +130,12 @@ export function RegistrarPagoDialog({
           <Input type="date" value={fecha} onChange={(e) => setFecha(e.target.value)} required />
         </Field>
         <Field label="Medio de pago">
-          <Select value={medio} onChange={(e) => setMedio(e.target.value)} required>
-            {config.mediosPago.map((m) => (
-              <option key={m}>{m}</option>
-            ))}
-          </Select>
+          <Select
+            value={medio}
+            onValueChange={setMedio}
+            placeholder="Elegí el medio de pago"
+            options={config.mediosPago.map((m) => ({ value: m, label: m }))}
+          />
         </Field>
         <Field label="Monto" hint={plan ? `Precio del plan: ${formatPesos(plan.precio)}` : undefined}>
           <Input type="number" inputMode="numeric" min={0} value={monto} onChange={(e) => setMonto(e.target.value)} required />

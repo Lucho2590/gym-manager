@@ -8,6 +8,7 @@ export const etiquetaMotivo = (m: MotivoAcceso) =>
     no_existe: 'DNI no registrado',
     inactivo: 'Cliente inactivo',
     limite_semanal: 'Límite semanal',
+    otra_sucursal: 'Otra sucursal',
   })[m] ?? m
 
 export const etiquetaTipo: Record<TipoPlan, string> = {

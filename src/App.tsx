@@ -8,15 +8,24 @@ import { ClienteDetalle } from '@/pages/ClienteDetalle'
 import { Clientes } from '@/pages/Clientes'
 import { Configuracion } from '@/pages/Configuracion'
 import { Dashboard } from '@/pages/Dashboard'
-import { Kiosco } from '@/pages/Kiosco'
+import { Kiosco, KioscoSelector } from '@/pages/Kiosco'
 import { Login } from '@/pages/Login'
 import { Pagos } from '@/pages/Pagos'
 import { Planes } from '@/pages/Planes'
+import { Sucursales } from '@/pages/Sucursales'
 
 const router = createBrowserRouter([
   { path: '/login', element: <Login /> },
   {
     path: '/acceso',
+    element: (
+      <RequireAdmin>
+        <KioscoSelector />
+      </RequireAdmin>
+    ),
+  },
+  {
+    path: '/acceso/:sucursalId',
     element: (
       <RequireAdmin>
         <Kiosco />
@@ -34,6 +43,7 @@ const router = createBrowserRouter([
       { path: 'clientes', element: <Clientes /> },
       { path: 'clientes/:id', element: <ClienteDetalle /> },
       { path: 'planes', element: <Planes /> },
+      { path: 'sucursales', element: <Sucursales /> },
       { path: 'pagos', element: <Pagos /> },
       { path: 'accesos', element: <Accesos /> },
       { path: 'configuracion', element: <Configuracion /> },

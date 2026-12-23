@@ -45,6 +45,15 @@ service cloud.firestore {
       allow delete: if false; // baja lógica con `activo`
     }
 
+    match /sucursales/{id} {
+      allow read: if isAdmin();
+      allow create, update: if isAdmin()
+        && data().nombre is string && data().nombre.size() > 0
+        && (!('mapsUrl' in data()) || (data().mapsUrl is string && data().mapsUrl.size() <= 500))
+        && data().activo is bool;
+      allow delete: if false; // baja lógica con `activo`
+    }
+
     match /clientes/{id} {
       allow read: if isAdmin();
       allow create, update: if isAdmin()
@@ -53,7 +62,9 @@ service cloud.firestore {
         && isDni(data().dni)
         && data().telefono is string
         && data().email is string
+        && (!('fechaNacimiento' in data()) || data().fechaNacimiento == null || data().fechaNacimiento is timestamp)
         && data().planId is string
+        && data().sucursalIds is list && data().sucursalIds.size() > 0
         && data().activo is bool
         && (data().fechaVencimiento == null || data().fechaVencimiento is timestamp);
       allow delete: if false; // baja lógica con `activo`, para no perder el historial
@@ -84,10 +95,13 @@ service cloud.firestore {
     match /accesos/{id} {
       allow read: if isAdmin();
       allow create: if isAdmin()
+        && data().sucursalId is string
+        && exists(/databases/$(database)/documents/sucursales/$(data().sucursalId))
         && data().dni is string
         && data().fecha is timestamp
         && data().resultado in ['permitido', 'denegado']
-        && data().motivo in ['ok', 'vencida', 'sin_pago', 'no_existe', 'inactivo', 'limite_semanal'];
+        && data().clienteId is string
+        && data().motivo in ['ok', 'vencida', 'sin_pago', 'inactivo', 'limite_semanal', 'otra_sucursal'];
       allow update, delete: if false;
     }
   }

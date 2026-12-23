@@ -9,11 +9,14 @@ import { RegistrarPagoDialog } from '@/components/RegistrarPagoDialog'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { Dialog } from '@/components/ui/dialog'
-import { Input, Select } from '@/components/ui/input'
+import { Input } from '@/components/ui/input'
+import { Select } from '@/components/ui/select'
 import { EmptyRow, Table, Td, Th } from '@/components/ui/table'
 import { crearCliente } from '@/data/clientes'
 import { useClientesConEstado } from '@/data/estado'
-import { formatFecha, nombreCompleto } from '@/lib/format'
+import { useSucursales } from '@/data/sucursales'
+import { formatDni, mostrarTelefono } from '@/lib/documentos'
+import { formatFecha, nombreCompleto, soloDigitos } from '@/lib/format'
 import type { Cliente, EstadoCuota } from '@/types'
 
 const normalizar = (s: string) =>
@@ -27,6 +30,9 @@ export function Clientes() {
   const navigate = useNavigate()
   const [busqueda, setBusqueda] = useState('')
   const [filtro, setFiltro] = useState<'todos' | EstadoCuota | 'inactivos'>('todos')
+  const [sucursalId, setSucursalId] = useState('')
+  const { data: sucursales } = useSucursales()
+  const nombreSucursal = (id: string) => sucursales.find((s) => s.id === id)?.nombre ?? ''
   const [nuevo, setNuevo] = useState(false)
   const [pagando, setPagando] = useState<Cliente | null>(null)
 
@@ -35,10 +41,14 @@ export function Clientes() {
     return clientes.filter((c) => {
       if (filtro === 'inactivos' ? c.activo : !c.activo) return false
       if (filtro !== 'todos' && filtro !== 'inactivos' && c.estado !== filtro) return false
+      if (sucursalId && !c.sucursalIds.includes(sucursalId)) return false
       if (!q) return true
-      return normalizar(`${c.nombre} ${c.apellido} ${c.apellido} ${c.nombre}`).includes(q) || c.dni.includes(q)
+      // Si buscan números ("35.434", "223 505") se compara contra DNI y teléfono sin puntos ni espacios.
+      const digitos = /^[\d.\s-]+$/.test(busqueda.trim()) ? soloDigitos(busqueda) : ''
+      if (digitos) return c.dni.includes(digitos) || c.telefono.includes(digitos)
+      return normalizar(`${c.nombre} ${c.apellido} ${c.apellido} ${c.nombre}`).includes(q)
     })
-  }, [clientes, busqueda, filtro])
+  }, [clientes, busqueda, filtro, sucursalId])
 
   const nombreTitular = (id: string) => {
     const t = clientes.find((c) => c.id === id)
@@ -61,20 +71,35 @@ export function Clientes() {
           <div className="relative min-w-60 flex-1">
             <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-zinc-400" />
             <Input
-              placeholder="Buscar por nombre, apellido o DNI"
+              placeholder="Buscar por nombre, apellido, DNI o teléfono"
               className="pl-9"
               value={busqueda}
               onChange={(e) => setBusqueda(e.target.value)}
             />
           </div>
-          <Select className="w-auto" value={filtro} onChange={(e) => setFiltro(e.target.value as typeof filtro)}>
-            <option value="todos">Todos los activos</option>
-            <option value="al_dia">Al día</option>
-            <option value="por_vencer">Por vencer</option>
-            <option value="vencida">Vencidos</option>
-            <option value="sin_pago">Sin pagos</option>
-            <option value="inactivos">Inactivos</option>
-          </Select>
+          {sucursales.length > 1 && (
+            <Select
+              className="w-52"
+              aria-label="Sucursal"
+              value={sucursalId}
+              onValueChange={setSucursalId}
+              options={[{ value: '', label: 'Todas las sucursales' }, ...sucursales.map((s) => ({ value: s.id, label: s.nombre }))]}
+            />
+          )}
+          <Select
+            className="w-44"
+            aria-label="Estado"
+            value={filtro}
+            onValueChange={(v) => setFiltro(v as typeof filtro)}
+            options={[
+              { value: 'todos', label: 'Todos los activos' },
+              { value: 'al_dia', label: 'Al día' },
+              { value: 'por_vencer', label: 'Por vencer' },
+              { value: 'vencida', label: 'Vencidos' },
+              { value: 'sin_pago', label: 'Sin pagos' },
+              { value: 'inactivos', label: 'Inactivos' },
+            ]}
+          />
         </div>
         <Table>
           <thead>
@@ -82,15 +107,16 @@ export function Clientes() {
               <Th>Cliente</Th>
               <Th>DNI</Th>
               <Th>Plan</Th>
+              <Th>Sucursales</Th>
               <Th>Vencimiento</Th>
               <Th>Estado</Th>
               <Th />
             </tr>
           </thead>
           <tbody>
-            {loading && <EmptyRow cols={6}>Cargando…</EmptyRow>}
+            {loading && <EmptyRow cols={7}>Cargando…</EmptyRow>}
             {!loading && filtrados.length === 0 && (
-              <EmptyRow cols={6}>{clientes.length === 0 ? 'Todavía no cargaste clientes.' : 'No hay clientes con ese filtro.'}</EmptyRow>
+              <EmptyRow cols={7}>{clientes.length === 0 ? 'Todavía no cargaste clientes.' : 'No hay clientes con ese filtro.'}</EmptyRow>
             )}
             {filtrados.map((c) => (
               <tr key={c.id} className="cursor-pointer hover:bg-zinc-50" onClick={() => navigate(`/clientes/${c.id}`)}>
@@ -98,12 +124,17 @@ export function Clientes() {
                   <Link to={`/clientes/${c.id}`} className="font-medium" onClick={(e) => e.stopPropagation()}>
                     {nombreCompleto(c)}
                   </Link>
-                  <p className="text-xs text-zinc-500">{c.telefono}</p>
+                  <p className="text-xs text-zinc-500">{mostrarTelefono(c.telefono)}</p>
                 </Td>
-                <Td className="tabular-nums">{c.dni}</Td>
+                <Td className="tabular-nums">{formatDni(c.dni)}</Td>
                 <Td>
                   {c.planNombre}
                   {c.titularId && <p className="text-xs text-zinc-500">Grupo de {nombreTitular(c.titularId)}</p>}
+                </Td>
+                <Td className="text-zinc-600">
+                  {sucursales.length > 0 && c.sucursalIds.length === sucursales.length
+                    ? 'Todas'
+                    : c.sucursalIds.map(nombreSucursal).filter(Boolean).join(', ') || '—'}
                 </Td>
                 <Td className="tabular-nums">{formatFecha(c.fechaVencimiento)}</Td>
                 <Td>{c.activo ? <EstadoBadge estado={c.estado} /> : <span className="text-xs text-zinc-500">Inactivo</span>}</Td>

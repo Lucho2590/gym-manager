@@ -10,3 +10,10 @@ describe('linkWhatsapp', () => {
   it('sin teléfono', () => expect(linkWhatsapp('', 'x')).toBeNull())
   it('codifica el mensaje', () => expect(linkWhatsapp('2235551234', 'hola juan')).toContain('text=hola%20juan'))
 })
+
+import { edad } from './format'
+describe('edad', () => {
+  const nac = new Date(1990, 2, 15)
+  it('antes del cumpleaños', () => expect(edad(nac, new Date(2026, 2, 14))).toBe(35))
+  it('el día del cumpleaños', () => expect(edad(nac, new Date(2026, 2, 15))).toBe(36))
+})
