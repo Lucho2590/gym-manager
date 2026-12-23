@@ -27,13 +27,13 @@ function Reloj() {
   return (
     <div className="text-right">
       <p className="text-4xl font-semibold tabular-nums">{format(ahora, 'HH:mm')}</p>
-      <p className="text-sm capitalize text-zinc-400">{format(ahora, "EEEE d 'de' MMMM", { locale: es })}</p>
+      <p className="text-sm text-zinc-400 first-letter:uppercase">{format(ahora, "EEEE d 'de' MMMM", { locale: es })}</p>
     </div>
   )
 }
 
 export function Kiosco() {
-  const { data: config } = useConfig()
+  const { data: config, loading: cargandoConfig } = useConfig()
   const { data: planes } = usePlanes()
   const molino = useMemo(crearMolino, [])
   const [dni, setDni] = useState('')
@@ -131,7 +131,7 @@ export function Kiosco() {
           <div className="flex size-11 items-center justify-center rounded-xl bg-white/10">
             <Dumbbell className="size-6" />
           </div>
-          <span className="text-2xl font-semibold">{config.nombreGimnasio}</span>
+          <span className="text-2xl font-semibold">{cargandoConfig ? '' : config.nombreGimnasio}</span>
         </div>
         <Reloj />
       </header>

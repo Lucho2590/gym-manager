@@ -16,7 +16,7 @@ const links = [
 
 export function AppLayout() {
   const { user, salir } = useAuth()
-  const { data: clientes, config } = useClientesConEstado()
+  const { data: clientes, config, loading } = useClientesConEstado()
   const vencidos = clientes.filter((c) => c.activo && !c.titularId && c.estado === 'vencida').length
   const [abierto, setAbierto] = useState(false)
 
@@ -69,7 +69,7 @@ export function AppLayout() {
             <div className="flex size-8 items-center justify-center rounded-lg bg-brand-600">
               <Dumbbell className="size-4" />
             </div>
-            <span className="font-semibold">{config.nombreGimnasio}</span>
+            <span className="font-semibold">{loading ? '' : config.nombreGimnasio}</span>
           </div>
           <button className="text-zinc-400 lg:hidden" onClick={() => setAbierto(false)} aria-label="Cerrar menú">
             <X className="size-5" />
