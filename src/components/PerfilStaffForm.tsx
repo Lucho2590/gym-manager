@@ -15,7 +15,7 @@ const schema = z.object({
   telefono: z
     .string()
     .refine((t) => soloDigitos(t).length > 0, 'Ingresá tu teléfono')
-    .refine(telefonoValido, 'Teléfono inválido. Poné código de área y número, ej: 223 505-3759')
+    .refine(telefonoValido, 'Teléfono inválido. Poné código de área y número, ej: 223 123-4567')
     .transform(normalizarTelefono),
   fechaNacimiento: z
     .string()
@@ -86,7 +86,7 @@ export function PerfilStaffForm({
               format={formatDni}
               inputMode="numeric"
               autoComplete="off"
-              placeholder="35.434.817"
+              placeholder="12.345.678"
               aria-invalid={!!errors.dni}
             />
           )}
@@ -109,7 +109,7 @@ export function PerfilStaffForm({
               type="tel"
               inputMode="tel"
               autoComplete="tel-national"
-              placeholder="223 505-3759"
+              placeholder="223 123-4567"
               aria-invalid={!!errors.telefono}
             />
           )}

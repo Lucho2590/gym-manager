@@ -43,7 +43,7 @@ export function Clientes() {
       if (filtro !== 'todos' && filtro !== 'inactivos' && c.estado !== filtro) return false
       if (sucursalId && !c.sucursalIds.includes(sucursalId)) return false
       if (!q) return true
-      // Si buscan números ("35.434", "223 505") se compara contra DNI y teléfono sin puntos ni espacios.
+      // Si buscan números ("12.345", "223 123") se compara contra DNI y teléfono sin puntos ni espacios.
       const digitos = /^[\d.\s-]+$/.test(busqueda.trim()) ? soloDigitos(busqueda) : ''
       if (digitos) return c.dni.includes(digitos) || c.telefono.includes(digitos)
       return normalizar(`${c.nombre} ${c.apellido} ${c.apellido} ${c.nombre}`).includes(q)
