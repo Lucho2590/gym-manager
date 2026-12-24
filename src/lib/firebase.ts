@@ -1,5 +1,5 @@
 import { initializeApp } from 'firebase/app'
-import { getAuth } from 'firebase/auth'
+import { getAuth, signInWithCustomToken } from 'firebase/auth'
 import { getFirestore } from 'firebase/firestore'
 
 const env = import.meta.env
@@ -20,3 +20,10 @@ if (!firebaseConfig.projectId) {
 export const app = initializeApp(firebaseConfig)
 export const auth = getAuth(app)
 export const db = getFirestore(app)
+
+// Solo en desarrollo: permite que los tests de punta a punta entren con un token propio
+// (no se puede automatizar el popup de Google). No existe en el build de producción.
+if (import.meta.env.DEV && typeof window !== 'undefined') {
+  ;(window as unknown as { __entrarConToken?: (t: string) => Promise<unknown> }).__entrarConToken = (t) =>
+    signInWithCustomToken(auth, t)
+}

@@ -25,7 +25,7 @@ const schema = z.object({
   telefono: z
     .string()
     .refine((t) => soloDigitos(t).length > 0, 'Ingresá un teléfono')
-    .refine(telefonoValido, 'Teléfono inválido. Poné código de área y número, ej: 223 505-3759')
+    .refine(telefonoValido, 'Teléfono inválido. Poné código de área y número, ej: 223 123-4567')
     .transform(normalizarTelefono),
   email: z.union([z.literal(''), z.email('Email inválido')]),
   fechaNacimiento: z
@@ -159,7 +159,7 @@ export function ClienteForm({
               format={formatDni}
               inputMode="numeric"
               autoComplete="off"
-              placeholder="35.434.817"
+              placeholder="12.345.678"
               aria-invalid={!!errors.dni}
             />
           )}
@@ -174,7 +174,7 @@ export function ClienteForm({
               name={field.name}
               value={field.value}
               onValueChange={field.onChange}
-              // Al salir del campo se pasa a la forma estándar (sin 0 ni 15): "0223 15 505-3759" → "223 505-3759".
+              // Al salir del campo se pasa a la forma estándar (sin 0 ni 15): "0223 15 123-4567" → "223 123-4567".
               onBlur={() => {
                 if (telefonoValido(field.value)) field.onChange(mostrarTelefono(field.value))
                 field.onBlur()
@@ -182,7 +182,7 @@ export function ClienteForm({
               format={formatTelefono}
               type="tel"
               inputMode="tel"
-              placeholder="223 505-3759"
+              placeholder="223 123-4567"
               aria-invalid={!!errors.telefono}
             />
           )}

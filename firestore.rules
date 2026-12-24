@@ -1,14 +1,23 @@
 rules_version = '2';
 
-// Solo los usuarios con un documento en admins/{uid} pueden usar el sistema.
-// Los admins se crean a mano desde la consola de Firebase (ver README).
+// Solo el staff activo (documento staff/{uid} con activo == true) puede usar el sistema.
+// Se entra por invitación: el dueño invita un email, la persona entra con Google y acepta.
 service cloud.firestore {
   match /databases/{database}/documents {
     function signedIn() {
       return request.auth != null;
     }
-    function isAdmin() {
-      return signedIn() && exists(/databases/$(database)/documents/admins/$(request.auth.uid));
+    function staffDoc(uid) {
+      return /databases/$(database)/documents/staff/$(uid);
+    }
+    function rolDoc(id) {
+      return /databases/$(database)/documents/roles/$(id);
+    }
+    function invitacionDoc(id) {
+      return /databases/$(database)/documents/invitaciones/$(id);
+    }
+    function isStaff() {
+      return signedIn() && get(staffDoc(request.auth.uid)).data.activo == true;
     }
     function data() {
       return request.resource.data;
@@ -16,16 +25,95 @@ service cloud.firestore {
     function isDni(v) {
       return v is string && v.matches('^[0-9]{6,9}$');
     }
-
-    match /admins/{uid} {
-      // Cada usuario puede ver si él mismo es admin (lo usa la app al iniciar sesión).
-      allow get: if signedIn() && request.auth.uid == uid;
-      allow list, write: if false;
+    function miEmail() {
+      return request.auth.token.email.lower();
+    }
+    function emailVerificado() {
+      return request.auth.token.email_verified == true;
+    }
+    function cambiaSolo(campos) {
+      return request.resource.data.diff(resource.data).affectedKeys().hasOnly(campos);
+    }
+    function perfilValido() {
+      return data().nombre is string && data().nombre.size() > 0
+        && data().apellido is string && data().apellido.size() > 0
+        && isDni(data().dni)
+        && data().telefono is string && data().telefono.size() >= 6
+        && data().fechaNacimiento is timestamp;
     }
 
+    // ---------- Staff ----------
+
+    match /roles/{id} {
+      allow read: if isStaff();
+      allow create, update: if isStaff()
+        && data().nombre is string && data().nombre.size() > 0
+        && data().sistema == (resource == null ? false : resource.data.sistema);
+      // Los roles predefinidos (Dueño, Profe, Recepción) no se borran.
+      allow delete: if isStaff() && resource.data.sistema != true;
+    }
+
+    match /staff/{uid} {
+      // Cada uno puede leer su propio documento (la app lo usa para saber si tiene acceso).
+      allow get: if signedIn() && (request.auth.uid == uid || isStaff());
+      allow list: if isStaff();
+
+      // Alta al aceptar una invitación: la invitación tiene que estar pendiente, sin vencer,
+      // ser para el email verificado de esta cuenta y dar exactamente ese rol.
+      allow create: if signedIn() && request.auth.uid == uid && emailVerificado()
+        && data().invitacionId is string
+        && get(invitacionDoc(data().invitacionId)).data.estado == 'pendiente'
+        && get(invitacionDoc(data().invitacionId)).data.email == miEmail()
+        && get(invitacionDoc(data().invitacionId)).data.expiraEn > request.time
+        && data().rolId == get(invitacionDoc(data().invitacionId)).data.rolId
+        && data().email == miEmail()
+        && data().activo == true
+        && data().perfilCompleto == true
+        && perfilValido();
+
+      // El staff gestiona rol y estado de los demás (no el propio, para no quedarse afuera).
+      // Cada uno edita solo sus datos personales.
+      allow update: if signedIn() && (
+        (isStaff() && request.auth.uid != uid && cambiaSolo(['rolId', 'activo'])
+          && data().activo is bool
+          && exists(rolDoc(data().rolId)))
+        || (request.auth.uid == uid && resource.data.activo == true
+          && cambiaSolo(['nombre', 'apellido', 'dni', 'telefono', 'fechaNacimiento', 'fotoUrl', 'perfilCompleto'])
+          && data().perfilCompleto == true && perfilValido())
+      );
+      allow delete: if false;
+    }
+
+    match /invitaciones/{token} {
+      // El id del documento es el secreto del link. El invitado solo puede leerla si es para su email.
+      allow get: if isStaff() || (signedIn() && emailVerificado() && resource.data.email == miEmail());
+      allow list: if isStaff();
+      allow create: if isStaff()
+        && data().email is string && data().email == data().email.lower()
+        && exists(rolDoc(data().rolId))
+        && data().estado == 'pendiente'
+        && data().creadaPor == request.auth.uid
+        && data().expiraEn is timestamp
+        && data().mail.estado == 'pendiente';
+      allow update: if
+        // El staff la cancela o pide reenviar el mail.
+        (isStaff() && resource.data.estado == 'pendiente' && (
+          (cambiaSolo(['estado']) && data().estado == 'cancelada')
+          || (cambiaSolo(['mail']) && data().mail.estado == 'pendiente')))
+        // El invitado la acepta (junto con el alta en staff, en el mismo batch).
+        || (signedIn() && emailVerificado() && resource.data.email == miEmail()
+          && resource.data.estado == 'pendiente' && resource.data.expiraEn > request.time
+          && cambiaSolo(['estado', 'aceptadaPor'])
+          && data().estado == 'aceptada' && data().aceptadaPor == request.auth.uid
+          && existsAfter(staffDoc(request.auth.uid)));
+      allow delete: if false;
+    }
+
+    // ---------- Gimnasio ----------
+
     match /config/{id} {
-      allow read: if isAdmin();
-      allow write: if isAdmin()
+      allow read: if isStaff();
+      allow write: if isStaff()
         && data().nombreGimnasio is string
         && data().avisoDiasAntes is int && data().avisoDiasAntes >= 0
         && data().diasGracia is int && data().diasGracia >= 0
@@ -33,8 +121,8 @@ service cloud.firestore {
     }
 
     match /planes/{id} {
-      allow read: if isAdmin();
-      allow create, update: if isAdmin()
+      allow read: if isStaff();
+      allow create, update: if isStaff()
         && data().nombre is string && data().nombre.size() > 0
         && data().precio is number && data().precio >= 0
         && data().tipo in ['libre', 'semanal', 'familiar', 'convenio']
@@ -46,8 +134,8 @@ service cloud.firestore {
     }
 
     match /sucursales/{id} {
-      allow read: if isAdmin();
-      allow create, update: if isAdmin()
+      allow read: if isStaff();
+      allow create, update: if isStaff()
         && data().nombre is string && data().nombre.size() > 0
         && (!('mapsUrl' in data()) || (data().mapsUrl is string && data().mapsUrl.size() <= 500))
         && data().activo is bool;
@@ -55,8 +143,8 @@ service cloud.firestore {
     }
 
     match /clientes/{id} {
-      allow read: if isAdmin();
-      allow create, update: if isAdmin()
+      allow read: if isStaff();
+      allow create, update: if isStaff()
         && data().nombre is string && data().nombre.size() > 0
         && data().apellido is string && data().apellido.size() > 0
         && isDni(data().dni)
@@ -72,17 +160,17 @@ service cloud.firestore {
 
     // Índice DNI → cliente. Garantiza DNI único y le permite al molino buscar con una sola lectura.
     match /dnis/{dni} {
-      allow read: if isAdmin();
-      allow create: if isAdmin() && isDni(dni)
+      allow read: if isStaff();
+      allow create: if isStaff() && isDni(dni)
         && data().keys().hasOnly(['clienteId']) && data().clienteId is string;
-      allow delete: if isAdmin();
+      allow delete: if isStaff();
       allow update: if false;
     }
 
     // Pagos y accesos son registro de auditoría: no se editan ni se borran.
     match /pagos/{id} {
-      allow read: if isAdmin();
-      allow create: if isAdmin()
+      allow read: if isStaff();
+      allow create: if isStaff()
         && data().clienteId is string
         && data().monto is number && data().monto >= 0
         && data().medioPago is string && data().medioPago.size() > 0
@@ -93,8 +181,8 @@ service cloud.firestore {
     }
 
     match /accesos/{id} {
-      allow read: if isAdmin();
-      allow create: if isAdmin()
+      allow read: if isStaff();
+      allow create: if isStaff()
         && data().sucursalId is string
         && exists(/databases/$(database)/documents/sucursales/$(data().sucursalId))
         && data().dni is string

@@ -107,3 +107,51 @@ export const CONFIG_DEFAULT: ConfigGeneral = {
 }
 
 export type EstadoCuota = 'al_dia' | 'por_vencer' | 'vencida' | 'sin_pago'
+
+/** Roles predefinidos (no se pueden borrar). Sus ids son fijos. */
+export const ROLES_SISTEMA = ['dueno', 'profe', 'recepcion'] as const
+
+export interface Rol {
+  id: string
+  nombre: string
+  descripcion: string
+  /** true para Dueño, Profe y Recepción. */
+  sistema: boolean
+}
+
+export interface MiembroStaff {
+  /** Es el uid de Firebase Auth. */
+  id: string
+  email: string
+  nombre: string
+  apellido: string
+  fotoUrl: string
+  dni: string
+  telefono: string
+  fechaNacimiento: Date | null
+  rolId: string
+  activo: boolean
+  /** false hasta que completa DNI, teléfono y fecha de nacimiento. */
+  perfilCompleto: boolean
+  creadoEn: Date | null
+}
+
+export type EstadoInvitacion = 'pendiente' | 'aceptada' | 'cancelada'
+export type EstadoMail = 'pendiente' | 'enviando' | 'enviado' | 'error'
+
+export interface Invitacion {
+  /** Es también el token secreto del link. */
+  id: string
+  email: string
+  rolId: string
+  rolNombre: string
+  nombreGimnasio: string
+  link: string
+  estado: EstadoInvitacion
+  creadaPor: string
+  creadaPorNombre: string
+  creadaEn: Date | null
+  expiraEn: Date
+  aceptadaPor: string | null
+  mail: { estado: EstadoMail; error?: string; enviadoEn?: Date | null }
+}

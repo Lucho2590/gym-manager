@@ -1,9 +1,12 @@
-import { CreditCard, Dumbbell, LayoutDashboard, ListChecks, LogOut, MapPin, Menu, Settings, Users, X } from 'lucide-react'
+import { CreditCard, Dumbbell, LayoutDashboard, ListChecks, LogOut, MapPin, Menu, Settings, UserCog, Users, X } from 'lucide-react'
 import { useState } from 'react'
 import { NavLink, Outlet } from 'react-router'
 import { useAuth } from '@/auth/AuthProvider'
 import { useClientesConEstado } from '@/data/estado'
+import { useRoles } from '@/data/staff'
+import { nombreCompleto } from '@/lib/format'
 import { cn } from '@/lib/utils'
+import { Avatar } from '@/components/Avatar'
 
 const links = [
   { to: '/', label: 'Inicio', icon: LayoutDashboard, end: true },
@@ -12,11 +15,14 @@ const links = [
   { to: '/accesos', label: 'Accesos', icon: ListChecks },
   { to: '/sucursales', label: 'Sucursales y molinos', icon: MapPin },
   { to: '/planes', label: 'Planes', icon: Dumbbell },
+  { to: '/staff', label: 'Staff', icon: UserCog },
   { to: '/configuracion', label: 'Configuración', icon: Settings },
 ]
 
 export function AppLayout() {
-  const { user, salir } = useAuth()
+  const { user, miembro, salir } = useAuth()
+  const { data: roles } = useRoles()
+  const rol = roles.find((r) => r.id === miembro?.rolId)?.nombre
   const { data: clientes, config, loading } = useClientesConEstado()
   const vencidos = clientes.filter((c) => c.activo && !c.titularId && c.estado === 'vencida').length
   const [abierto, setAbierto] = useState(false)
@@ -69,7 +75,17 @@ export function AppLayout() {
         </div>
         {nav}
         <div className="border-t border-white/10 pt-4">
-          <p className="truncate px-2 text-xs text-zinc-500">{user?.email}</p>
+          {miembro ? (
+            <div className="flex items-center gap-3 px-2">
+              <Avatar miembro={miembro} size="sm" />
+              <div className="min-w-0">
+                <p className="truncate text-sm font-medium text-white">{nombreCompleto(miembro)}</p>
+                <p className="truncate text-xs text-zinc-500">{rol ?? user?.email}</p>
+              </div>
+            </div>
+          ) : (
+            <p className="truncate px-2 text-xs text-zinc-500">{user?.email}</p>
+          )}
           <button
             onClick={salir}
             className="mt-2 flex w-full items-center gap-3 rounded-lg px-3 py-2 text-sm text-zinc-400 hover:bg-white/5 hover:text-white"

@@ -14,7 +14,8 @@
     "deploy": "pnpm build && firebase deploy --only hosting",
     "admin:add": "node scripts/admin.mjs add",
     "admin:remove": "node scripts/admin.mjs remove",
-    "admin:list": "node scripts/admin.mjs list"
+    "admin:list": "node scripts/admin.mjs list",
+    "admin:migrar": "node scripts/admin.mjs migrar"
   },
   "dependencies": {
     "@hookform/resolvers": "^7.0.25",
